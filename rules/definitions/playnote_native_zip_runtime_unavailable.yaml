@@ -1,0 +1,8 @@
+name: 云服务请求返回 503
+id: playnote_native_zip_runtime_unavailable
+description: 在转发前阻断建会话、存档和周榜请求。
+url_pattern: ^https://[^/:]+:18742/game\-runtime/native\-zip/v1/(?:session|operations/(?:playerData\.list|playerData\.get|playerData\.put|leaderboard\.list|leaderboard\.submitScore|leaderboard\.myRank))$
+use_regex: true
+status_code: 503
+respond_without_upstream: true
+body: '{"message":"runtime_unavailable"}'

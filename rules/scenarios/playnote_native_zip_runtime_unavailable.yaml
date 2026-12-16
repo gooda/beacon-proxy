@@ -1,0 +1,6 @@
+name: Playnote 原生 ZIP · 云服务不可用
+description: 游戏可以打开，云存档与周榜请求返回 503。验证错误提示，并确认写入不落库。
+rule_ids:
+- playnote_native_zip_runtime_unavailable
+- playnote_native_zip_upstream
+overrides: {}

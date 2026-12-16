@@ -4,9 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Beacon Proxy 规则编辑器</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="/static/fonts.css" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     :root {
@@ -66,7 +64,15 @@
     .view-config.hidden { display: none; }
     .view-apply { display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .view-apply.hidden { display: none; }
+    .view-remote { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+    .view-remote.hidden { display: none; }
     .header .btns { display: flex; gap: var(--space-sm); }
+    @media (max-width: 680px) {
+      .header { flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-md); }
+      .header h1 { font-size: 1rem; }
+      .header-tabs { order: 1; width: 100%; margin: 0; }
+      .header-tabs button { flex: 1; padding: var(--space-sm); white-space: nowrap; }
+    }
     .btn {
       padding: var(--space-sm) var(--space-md);
       font-family: var(--font-mono); font-size: 0.875rem; font-weight: 500;
@@ -81,14 +87,17 @@
     .btn-danger { background: transparent; color: var(--danger); border-color: var(--danger-dim); }
     .btn-danger:hover { background: rgba(248, 81, 73, 0.15); border-color: var(--danger); }
     .main {
-      flex: 1; display: grid; grid-template-columns: 200px 1fr;
+      flex: 1; display: grid; grid-template-columns: 200px minmax(0, 1fr);
       min-height: 0;
       transition: grid-template-columns 0.2s var(--ease-out);
     }
-    .main.edit-open { grid-template-columns: 200px 1fr 340px; }
+    .main.edit-open { grid-template-columns: 200px minmax(0, 1fr) 340px; }
+    #view-config .main { grid-template-columns: 240px minmax(0, 1fr); }
+    #view-config .main.edit-open { grid-template-columns: 240px minmax(0, 1fr) 340px; }
     @media (max-width: 900px) {
-      .main { grid-template-columns: 1fr; }
-      .main.edit-open { grid-template-columns: 1fr; }
+      .main, .main.edit-open, #view-config .main, #view-config .main.edit-open {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     .panel {
       padding: var(--space-lg); overflow-y: auto;
@@ -106,10 +115,21 @@
       color: var(--text-muted);
     }
     .scenario-item {
+      display: block; width: 100%; text-align: left;
       padding: var(--space-sm) var(--space-md); margin: var(--space-xs) 0;
-      font-size: 0.9375rem; border-left: 2px solid transparent;
-      cursor: pointer; transition: all 0.15s var(--ease-out);
+      background: transparent; color: var(--text); font: inherit; font-size: 0.9375rem;
+      border: 0; border-left: 2px solid transparent; overflow-wrap: anywhere;
+      cursor: pointer; transition: background 0.15s var(--ease-out);
     }
+    .scenario-heading { display: flex; gap: var(--space-md); align-items: start; justify-content: space-between; }
+    .scenario-heading[hidden] { display: none; }
+    .scenario-heading > .btn { flex-shrink: 0; }
+    .scenario-heading h2 { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
+    .scenario-description { margin: var(--space-xs) 0 var(--space-lg); max-width: 60ch; white-space: pre-wrap; }
+    .scenario-description, .rule-description { font-size: 0.875rem; color: var(--text-muted); overflow-wrap: anywhere; }
+    .rule-copy { flex: 1; min-width: 0; }
+    .rule-name { display: block; font-weight: 600; overflow-wrap: anywhere; }
+    .rule-description { display: block; margin-top: 2px; }
     .scenario-item:hover { background: var(--bg-hover); color: var(--accent); }
     .scenario-item.active {
       background: var(--bg-hover); color: var(--accent);
@@ -125,10 +145,9 @@
       cursor: pointer;
     }
     .rule-row:hover { background: var(--bg-hover); border-left-color: var(--accent); }
-    .rule-row .id { font-family: var(--font-mono); font-size: 0.875rem; font-weight: 500; min-width: 110px; color: var(--accent); }
     .rule-row .pattern {
-      flex: 1; font-size: 0.875rem; color: var(--text-muted);
-      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      display: block; font: 0.8125rem var(--font-mono); color: var(--text-muted);
+      margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     .rule-row .actions { display: flex; gap: var(--space-xs); flex-shrink: 0; }
     .rule-row .actions .btn { padding: var(--space-xs) var(--space-sm); font-size: 0.8125rem; }
@@ -137,7 +156,7 @@
       display: block; margin-bottom: var(--space-xs);
       font-size: 0.8125rem; font-weight: 500; color: var(--text-muted);
     }
-    .form-group input, .form-group textarea {
+    .form-group input, .form-group textarea, .form-group select {
       width: 100%; padding: var(--space-sm) var(--space-md);
       font-family: var(--font-mono); font-size: 0.9375rem;
       background: var(--bg); color: var(--text);
@@ -148,8 +167,10 @@
     .form-group input:focus, .form-group textarea:focus {
       outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);
     }
+    .form-group input[type="checkbox"] { width: auto; margin-inline: 0 var(--space-xs); }
+    .form-hint { margin: 0 0 var(--space-md); color: var(--text-muted); font-size: 0.8125rem; }
     .form-group textarea { min-height: 88px; resize: vertical; font-family: var(--font-mono); font-size: 0.875rem; }
-    .form-tabs { display: flex; gap: var(--space-xs); margin-bottom: var(--space-lg); }
+    .form-tabs { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-bottom: var(--space-lg); }
     .form-tabs button {
       padding: var(--space-sm) var(--space-md); font-family: var(--font-mono); font-size: 0.875rem;
       background: transparent; color: var(--text-muted); border: 1px solid var(--border);
@@ -297,10 +318,17 @@
       <div class="panel">
         <h3>场景</h3>
         <div id="scenario-list"></div>
-        <button class="btn-add" onclick="showNewScenarioModal()">+ 新建场景</button>
+        <button class="btn-add" onclick="openScenarioForm()">+ 新建场景</button>
       </div>
       <div class="panel">
-        <h3>规则 <span id="scenario-label"></span></h3>
+        <div class="scenario-heading" id="scenario-heading" hidden>
+          <div>
+            <h2 id="scenario-label"></h2>
+            <p class="scenario-description" id="scenario-description"></p>
+          </div>
+          <button class="btn btn-ghost" onclick="openScenarioForm(currentScenario)">编辑场景</button>
+        </div>
+        <h3>规则</h3>
         <div id="rule-list"></div>
         <button class="btn-add" onclick="startAddRule()">+ 添加规则</button>
       </div>
@@ -313,7 +341,11 @@
         </div>
         <div id="rule-form">
           <div class="form-group">
-            <label>规则 ID</label>
+            <label for="rule-name">规则名称</label>
+            <input id="rule-name" placeholder="例如 返回损坏的游戏 ZIP" />
+          </div>
+          <div class="form-group">
+            <label for="rule-id">规则 ID</label>
             <input id="rule-id" placeholder="留空自动生成" />
           </div>
           <div class="form-group">
@@ -328,6 +360,16 @@
             <label>状态码</label>
             <input id="rule-status" type="number" placeholder="500" />
           </div>
+          <div class="form-group" id="grp-direct-response">
+            <label><input id="rule-direct-response" type="checkbox" /> 请求转发前返回 Mock</label>
+          </div>
+          <div class="form-group" id="grp-body-file">
+            <label>响应文件路径</label>
+            <input id="rule-body-file" placeholder="相对于 rules 目录，例如 fixtures/corrupt.zip" />
+          </div>
+          <div class="form-group">
+            <label><input id="rule-regex" type="checkbox" /> 使用正则匹配 URL</label>
+          </div>
           <div class="form-group" id="grp-body">
             <label>响应体 (JSON)</label>
             <textarea id="rule-body" placeholder='{"error":"server_error"}'></textarea>
@@ -340,6 +382,15 @@
             <label>目标端口</label>
             <input id="rule-port" type="number" placeholder="443" />
           </div>
+          <div class="form-group" id="grp-action-json-toggle">
+            <label><input id="rule-action-json-enabled" type="checkbox" onchange="toggleActionJSON()" /> 编辑完整响应配置 JSON</label>
+          </div>
+          <div class="form-group" id="grp-action-json" hidden>
+            <label for="rule-action-json">响应配置 (JSON)</label>
+            <p class="form-hint">配置响应内容、文件、转发目标、网络模拟及已有规则的扩展参数。</p>
+            <textarea id="rule-action-json" rows="16" spellcheck="false"></textarea>
+          </div>
+          <div id="grp-rule-network">
           <div class="form-section-title">网络模拟（可选）</div>
           <div class="form-row">
             <div class="form-group">
@@ -354,6 +405,7 @@
           <div class="form-group">
             <label>丢包率 (0.0 - 1.0)</label>
             <input id="rule-loss" type="number" placeholder="不设置" min="0" max="1" step="0.01" />
+          </div>
           </div>
           <div class="form-actions">
             <button class="btn btn-primary" onclick="saveRule()">保存</button>
@@ -373,7 +425,7 @@
         </div>
       </div>
     </div>
-    <div id="view-remote" class="hidden">
+    <div id="view-remote" class="view-remote hidden">
       <div class="main">
         <div class="panel">
           <h3>远端调用</h3>
@@ -453,13 +505,21 @@
 
   <div id="modal-scenario" class="modal" onclick="if(event.target===this)closeModal('modal-scenario')">
     <div class="modal-content">
-      <h4>新建场景</h4>
+      <h4 id="scenario-form-title">新建场景</h4>
       <div class="form-group">
-        <label>场景 ID</label>
+        <label for="scenario-name">场景名称</label>
+        <input id="scenario-name" placeholder="例如 Playnote 原生 ZIP · 下载损坏" />
+      </div>
+      <div class="form-group">
+        <label for="scenario-notes">场景说明</label>
+        <textarea id="scenario-notes" placeholder="填写要验证的行为和预期结果"></textarea>
+      </div>
+      <div class="form-group">
+        <label for="new-scenario-id">场景 ID</label>
         <input id="new-scenario-id" placeholder="scenario_C" />
       </div>
       <div class="form-actions">
-        <button class="btn btn-primary" onclick="createScenario()">创建</button>
+        <button class="btn btn-primary" id="save-scenario" onclick="saveScenario()">创建</button>
         <button class="btn btn-ghost" onclick="closeModal('modal-scenario')">取消</button>
       </div>
     </div>
@@ -511,7 +571,9 @@
       <h4>激活场景</h4>
       <div class="form-group">
         <label>场景 ID</label>
-        <input id="activate-scenario" placeholder="scenario_A" />
+        <input id="activate-scenario" placeholder="scenario_A" list="activate-scenario-options" />
+        <datalist id="activate-scenario-options"></datalist>
+        <div class="scenario-description" id="activate-scenario-summary"></div>
       </div>
       <div class="form-group">
         <label>客户端 IP</label>
@@ -530,9 +592,15 @@
 
   <script>
     const API = '';
+    const scenarios = new Map();
     let currentScenario = null;
+    let editingScenarioId = null;
     let editingRuleId = null;
     let formMode = 'mock';
+    const actionFields = [
+      'community_mock', 'status_code', 'respond_without_upstream', 'body', 'body_file',
+      'upstream_host', 'upstream_port', 'delay_ms', 'throttle_kbps', 'packet_loss_rate',
+    ];
 
     function switchView(view) {
       const views = ['config', 'apply', 'remote'];
@@ -567,19 +635,35 @@
 
     async function loadScenarios() {
       try {
-        const list = await fetchJson('/api/scenarios');
-        const el = document.getElementById('scenario-list');
-        if (list.length === 0) {
-          el.innerHTML = '<div class="empty"><strong>暂无场景</strong><br>点击下方按钮新建，或确保 <code>LLM_PROXY_RULES</code> 指向 rules 目录</div>';
-          return;
-        }
-        el.innerHTML = list.map(s => {
-          const sAttr = escapeAttr(s);
-          return `<div class="scenario-item ${s === currentScenario ? 'active' : ''}" data-scenario="${sAttr}" onclick="selectScenario(this.dataset.scenario)" tabindex="0" role="button">${escapeHtml(s)}</div>`;
-        }).join('');
+        const list = await fetchJson('/api/scenarios/details');
+        scenarios.clear();
+        list.forEach(scenario => scenarios.set(scenario.id, scenario));
+        if (!scenarios.has(currentScenario)) currentScenario = list[0]?.id || null;
+        renderScenarios();
       } catch (e) {
         document.getElementById('scenario-list').innerHTML = '<div class="msg err">' + escapeHtml(e.message) + '</div>';
       }
+    }
+
+    function renderScenarios() {
+      const el = document.getElementById('scenario-list');
+      el.innerHTML = Array.from(scenarios.values(), scenario => {
+        const id = escapeAttr(scenario.id);
+        const selected = scenario.id === currentScenario;
+        return `<button type="button" class="scenario-item ${selected ? 'active' : ''}"
+          data-scenario="${id}" title="${id}" aria-pressed="${selected}"
+          onclick="selectScenario(this.dataset.scenario)">${escapeHtml(scenario.name || scenario.id)}</button>`;
+      }).join('') || '<div class="empty"><strong>暂无场景</strong><br>点击下方按钮新建场景</div>';
+      renderScenarioHeading();
+    }
+
+    function renderScenarioHeading() {
+      const scenario = scenarios.get(currentScenario);
+      document.getElementById('scenario-heading').hidden = !scenario;
+      const label = document.getElementById('scenario-label');
+      label.textContent = scenario?.name || currentScenario || '';
+      label.title = currentScenario || '';
+      document.getElementById('scenario-description').textContent = scenario?.description || '';
     }
 
     async function loadRules() {
@@ -589,20 +673,32 @@
         return;
       }
       try {
-        const rules = await fetchJson('/api/rules?scenario_id=' + encodeURIComponent(currentScenario));
-        document.getElementById('scenario-label').textContent = '(' + currentScenario + ')';
+        const scenarioId = currentScenario;
+        const rules = await fetchJson('/api/rules?scenario_id=' + encodeURIComponent(scenarioId));
+        if (scenarioId !== currentScenario) return;
         if (rules.length === 0) {
-          el.innerHTML = '<div class="empty"><strong>暂无规则</strong><br>点击下方按钮添加 Mock 或域名重写规则</div>';
+          el.innerHTML = '<div class="empty"><strong>未绑定自定义规则</strong><br>可添加 Mock 或域名重写规则</div>';
           return;
         }
         el.innerHTML = rules.map(r => {
           const id = escapeAttr(r.id);
-          return `<div class="rule-row" data-rule-id="${id}" onclick="editRule(this.dataset.ruleId)" onkeydown="if(event.key==='Enter')editRule(this.dataset.ruleId)" tabindex="0" role="button">
-            <span class="id">${escapeHtml(r.id)}</span>
-            <span class="pattern">${escapeHtml(r.url_pattern)}${r.upstream_host ? ' → ' + escapeHtml(r.upstream_host) : ''}</span>
+          const summary = r.description && r.description !== r.name
+            ? `<span class="rule-description">${escapeHtml(r.description)}</span>` : '';
+          const mock = r.community_mock;
+          const details = mock ? `${mock.package} / v${mock.version}` : null;
+          const technical = details || (r.name || r.description ? null : r.url_pattern);
+          const pattern = technical
+            ? `<code class="pattern" title="${escapeAttr(technical)}">${escapeHtml(technical)}</code>` : '';
+          return `<div class="rule-row" data-rule-id="${id}" onclick="editRule(this.dataset.ruleId)">
+            <div class="rule-copy">
+              <span class="rule-name" title="${id}">${escapeHtml(r.name || r.description || r.id)}</span>
+              ${r.name ? summary : ''}
+              ${pattern}
+            </div>
             <div class="actions" onclick="event.stopPropagation()">
               <button class="btn btn-ghost" data-rule-id="${id}" onclick="editRule(this.dataset.ruleId)">编辑</button>
-              <button class="btn btn-danger" data-rule-id="${id}" onclick="deleteRule(this.dataset.ruleId)">删除</button>
+              <button class="btn btn-danger" data-rule-id="${id}" data-unbind="${Boolean(r.community_mock)}"
+                onclick="deleteRule(this.dataset.ruleId, this.dataset.unbind === 'true')">${r.community_mock ? '移出场景' : '删除'}</button>
             </div>
           </div>`;
         }).join('');
@@ -632,7 +728,7 @@
           const c = conditions[ip];
 
           let scenarioHtml = sid
-            ? `<div class="scenario">\u2192 ${escapeHtml(sid)}</div>`
+            ? `<div class="scenario" title="${escapeAttr(sid)}">${escapeHtml(scenarios.get(sid)?.name || sid)}</div>`
             : `<div class="scenario" style="color:var(--text-muted);font-style:italic;">未绑定场景</div>`;
 
           let badgesHtml = '';
@@ -689,30 +785,125 @@
 
     function selectScenario(s) {
       currentScenario = s;
-      loadScenarios();
+      document.querySelectorAll('.scenario-item').forEach(button => {
+        const selected = button.dataset.scenario === s;
+        button.classList.toggle('active', selected);
+        button.setAttribute('aria-pressed', selected);
+      });
+      renderScenarioHeading();
       loadRules();
     }
 
     function setFormMode(mode) {
       formMode = mode;
+      const jsonMode = document.getElementById('rule-action-json-enabled').checked;
+      const mockMode = mode === 'mock' && !jsonMode;
+      const rewriteMode = mode === 'rewrite' && !jsonMode;
       document.getElementById('tab-mock').classList.toggle('active', mode === 'mock');
       document.getElementById('tab-rewrite').classList.toggle('active', mode === 'rewrite');
-      document.getElementById('grp-mock').style.display = mode === 'mock' ? 'block' : 'none';
-      document.getElementById('grp-body').style.display = mode === 'mock' ? 'block' : 'none';
-      document.getElementById('grp-rewrite').style.display = mode === 'rewrite' ? 'block' : 'none';
-      document.getElementById('grp-port').style.display = mode === 'rewrite' ? 'block' : 'none';
+      document.querySelector('#panel-edit .form-tabs').style.display = jsonMode ? 'none' : 'flex';
+      document.getElementById('grp-action-json').hidden = !jsonMode;
+      document.getElementById('grp-rule-network').hidden = jsonMode;
+      for (const id of ['grp-mock', 'grp-body', 'grp-direct-response', 'grp-body-file']) {
+        document.getElementById(id).style.display = mockMode ? 'block' : 'none';
+      }
+      for (const id of ['grp-rewrite', 'grp-port']) {
+        document.getElementById(id).style.display = rewriteMode ? 'block' : 'none';
+      }
+    }
+
+    function requiresActionJSON(actions) {
+      return Boolean(actions.community_mock || (actions.upstream_host && (
+        actions.respond_without_upstream || actions.status_code != null || actions.body != null || actions.body_file
+      )));
+    }
+
+    function readActionJSON() {
+      const value = JSON.parse(document.getElementById('rule-action-json').value || '{}');
+      if (!value || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('响应配置需要填写 JSON 对象');
+      }
+      const unknown = Object.keys(value).filter(key => !actionFields.includes(key));
+      if (unknown.length) throw new Error('响应配置含不支持的字段 ' + unknown.join(', '));
+      return value;
+    }
+
+    function readActionForm() {
+      const actions = Object.fromEntries(actionFields.map(key => [key, null]));
+      actions.respond_without_upstream = formMode === 'mock' && document.getElementById('rule-direct-response').checked;
+      if (formMode === 'mock') {
+        const status = document.getElementById('rule-status').value;
+        actions.status_code = status ? parseInt(status, 10) : null;
+        actions.body = document.getElementById('rule-body').value.trim() || null;
+        actions.body_file = document.getElementById('rule-body-file').value.trim() || null;
+      } else {
+        actions.upstream_host = document.getElementById('rule-upstream').value.trim() || null;
+        actions.upstream_port = parseInt(document.getElementById('rule-port').value, 10) || 443;
+      }
+      const delay = document.getElementById('rule-delay').value;
+      const throttle = document.getElementById('rule-throttle').value;
+      const loss = document.getElementById('rule-loss').value;
+      actions.delay_ms = delay ? parseInt(delay, 10) : null;
+      actions.throttle_kbps = throttle ? parseInt(throttle, 10) : null;
+      actions.packet_loss_rate = loss ? parseFloat(loss) : null;
+      return actions;
+    }
+
+    function setActionForm(actions) {
+      document.getElementById('rule-status').value = actions.status_code ?? '';
+      document.getElementById('rule-direct-response').checked = actions.respond_without_upstream || false;
+      document.getElementById('rule-body-file').value = actions.body_file || '';
+      document.getElementById('rule-body').value = actions.body || '';
+      document.getElementById('rule-upstream').value = actions.upstream_host || '';
+      document.getElementById('rule-port').value = actions.upstream_port || 443;
+      document.getElementById('rule-delay').value = actions.delay_ms ?? '';
+      document.getElementById('rule-throttle').value = actions.throttle_kbps ?? '';
+      document.getElementById('rule-loss').value = actions.packet_loss_rate ?? '';
+    }
+
+    function toggleActionJSON() {
+      const checkbox = document.getElementById('rule-action-json-enabled');
+      try {
+        if (checkbox.checked) {
+          const actions = readActionForm();
+          document.getElementById('rule-action-json').value = JSON.stringify(actions, null, 2);
+        } else {
+          const actions = readActionJSON();
+          if (requiresActionJSON(actions)) {
+            throw new Error('此配置包含组合动作或扩展参数，请继续使用响应配置 JSON 编辑');
+          }
+          setActionForm(actions);
+          formMode = actions.upstream_host && !actions.respond_without_upstream ? 'rewrite' : 'mock';
+        }
+        setFormMode(formMode);
+      } catch (error) {
+        checkbox.checked = !checkbox.checked;
+        showMsg(error.message, true);
+      }
     }
 
     function showEditPanel() {
-      const main = document.querySelector('.main');
+      const main = document.querySelector('#view-rules .main, .main');
       main.classList.add('edit-open');
       const panel = document.getElementById('panel-edit');
       if (panel) requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
     }
     function hideEditPanel() {
-      document.querySelector('.main').classList.remove('edit-open');
+      const main = document.querySelector('#view-rules .main, .main');
+      main.classList.remove('edit-open');
     }
-
+    function showRemoteEditPanel() {
+      const main = document.querySelector('#view-remote .main');
+      if (main) {
+        main.classList.add('edit-open');
+        const panel = document.getElementById('panel-remote-edit');
+        if (panel) requestAnimationFrame(() => panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+      }
+    }
+    function hideRemoteEditPanel() {
+      const main = document.querySelector('#view-remote .main');
+      if (main) main.classList.remove('edit-open');
+    }
     function startAddRule() {
       if (!currentScenario) {
         showEditPanel();
@@ -720,10 +911,14 @@
         return;
       }
       editingRuleId = null;
+      document.getElementById('rule-name').value = '';
       document.getElementById('rule-id').value = '';
       document.getElementById('rule-pattern').value = '';
       document.getElementById('rule-desc').value = '';
       document.getElementById('rule-status').value = '';
+      document.getElementById('rule-direct-response').checked = false;
+      document.getElementById('rule-body-file').value = '';
+      document.getElementById('rule-regex').checked = false;
       document.getElementById('rule-body').value = '';
       document.getElementById('rule-upstream').value = '';
       document.getElementById('rule-port').value = '443';
@@ -731,6 +926,8 @@
       document.getElementById('rule-throttle').value = '';
       document.getElementById('rule-loss').value = '';
       document.getElementById('form-msg').innerHTML = '';
+      document.getElementById('rule-action-json-enabled').checked = false;
+      document.getElementById('rule-action-json').value = '{}';
       setFormMode('mock');
       showEditPanel();
     }
@@ -739,17 +936,16 @@
       try {
         const r = await fetchJson('/api/rules/' + encodeURIComponent(id));
         editingRuleId = id;
+        document.getElementById('rule-name').value = r.name || '';
         document.getElementById('rule-id').value = r.id;
         document.getElementById('rule-pattern').value = r.url_pattern;
         document.getElementById('rule-desc').value = r.description || '';
-        document.getElementById('rule-status').value = r.status_code || '';
-        document.getElementById('rule-body').value = (typeof r.body === 'string' ? r.body : '') || '';
-        document.getElementById('rule-upstream').value = r.upstream_host || '';
-        document.getElementById('rule-port').value = r.upstream_port || 443;
-        document.getElementById('rule-delay').value = r.delay_ms || '';
-        document.getElementById('rule-throttle').value = r.throttle_kbps || '';
-        document.getElementById('rule-loss').value = r.packet_loss_rate || '';
-        setFormMode(r.upstream_host ? 'rewrite' : 'mock');
+        document.getElementById('rule-regex').checked = r.use_regex || false;
+        setActionForm(r);
+        document.getElementById('rule-action-json-enabled').checked = requiresActionJSON(r);
+        const actions = Object.fromEntries(actionFields.map(key => [key, r[key]]));
+        document.getElementById('rule-action-json').value = JSON.stringify(actions, null, 2);
+        setFormMode(r.upstream_host && !r.respond_without_upstream ? 'rewrite' : 'mock');
         document.getElementById('form-msg').innerHTML = '';
         showEditPanel();
       } catch (e) {
@@ -766,37 +962,20 @@
       }
       const body = {
         url_pattern,
+        name: document.getElementById('rule-name').value.trim() || null,
         description: document.getElementById('rule-desc').value.trim() || null,
         scenario_id: currentScenario || null,
+        use_regex: document.getElementById('rule-regex').checked,
       };
       if (id) body.id = id;
-      if (formMode === 'mock') {
-        const sc = document.getElementById('rule-status').value;
-        body.status_code = sc ? parseInt(sc, 10) : null;
-        body.body = document.getElementById('rule-body').value.trim() || null;
-      } else {
-        body.upstream_host = document.getElementById('rule-upstream').value.trim() || null;
-        body.upstream_port = parseInt(document.getElementById('rule-port').value, 10) || 443;
-      }
-      const delayVal = document.getElementById('rule-delay').value;
-      const throttleVal = document.getElementById('rule-throttle').value;
-      const lossVal = document.getElementById('rule-loss').value;
-      body.delay_ms = delayVal ? parseInt(delayVal, 10) : null;
-      body.throttle_kbps = throttleVal ? parseInt(throttleVal, 10) : null;
-      body.packet_loss_rate = lossVal ? parseFloat(lossVal) : null;
       try {
+        const jsonMode = document.getElementById('rule-action-json-enabled').checked;
+        const actions = jsonMode ? readActionJSON() : readActionForm();
+        const defaults = Object.fromEntries(actionFields.map(key => [key, null]));
+        defaults.respond_without_upstream = false;
+        Object.assign(body, defaults, actions);
         if (editingRuleId) {
-          const updateBody = { url_pattern: body.url_pattern, description: body.description };
-          if (formMode === 'mock') {
-            updateBody.status_code = body.status_code;
-            updateBody.body = body.body;
-          } else {
-            updateBody.upstream_host = body.upstream_host;
-            updateBody.upstream_port = body.upstream_port;
-          }
-          updateBody.delay_ms = body.delay_ms;
-          updateBody.throttle_kbps = body.throttle_kbps;
-          updateBody.packet_loss_rate = body.packet_loss_rate;
+          const { id: _id, scenario_id: _scenario, ...updateBody } = body;
           const r = await fetch(API + '/api/rules/' + encodeURIComponent(editingRuleId), {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
@@ -827,15 +1006,16 @@
       }
     }
 
-    async function deleteRule(id) {
-      if (!confirm('确定删除规则 ' + id + '？')) return;
+    async function deleteRule(id, unbind = false) {
+      if (!confirm(unbind ? '确定从当前场景移出这条规则？' : '确定删除规则 ' + id + '？')) return;
+      const query = unbind ? '?scenario_id=' + encodeURIComponent(currentScenario) : '';
       try {
-        const r = await fetch(API + '/api/rules/' + encodeURIComponent(id), { method: 'DELETE' });
+        const r = await fetch(API + '/api/rules/' + encodeURIComponent(id) + query, { method: 'DELETE' });
         if (!r.ok) {
           const err = await r.json().catch(() => ({}));
           throw new Error(formatApiError(err));
         }
-        showMsg('已删除');
+        showMsg(unbind ? '已移出场景' : '已删除');
         loadRules();
         loadScenarios();
       } catch (e) {
@@ -845,6 +1025,7 @@
 
     function cancelEdit() {
       editingRuleId = null;
+      document.getElementById('rule-name').value = '';
       document.getElementById('rule-id').value = '';
       document.getElementById('rule-pattern').value = '';
       document.getElementById('form-msg').innerHTML = '';
@@ -857,34 +1038,54 @@
       setTimeout(() => { el.innerHTML = ''; }, 3000);
     }
 
-    function showNewScenarioModal() {
-      document.getElementById('new-scenario-id').value = '';
+    function openScenarioForm(scenarioId = null) {
+      editingScenarioId = scenarioId;
+      const scenario = scenarios.get(scenarioId);
+      const id = document.getElementById('new-scenario-id');
+      id.value = scenarioId || '';
+      id.readOnly = Boolean(scenarioId);
+      document.getElementById('scenario-name').value = scenario?.name || '';
+      document.getElementById('scenario-notes').value = scenario?.description || '';
+      document.getElementById('scenario-form-title').textContent = scenarioId ? '编辑场景' : '新建场景';
+      document.getElementById('save-scenario').textContent = scenarioId ? '保存' : '创建';
       document.getElementById('modal-scenario').classList.add('show');
     }
 
-    async function createScenario() {
-      const id = document.getElementById('new-scenario-id').value.trim();
+    async function saveScenario() {
+      const existingId = editingScenarioId;
+      const id = existingId || document.getElementById('new-scenario-id').value.trim();
       if (!id) return;
+      const metadata = {
+        name: document.getElementById('scenario-name').value.trim() || null,
+        description: document.getElementById('scenario-notes').value.trim() || null,
+      };
       try {
-        const r = await fetch(API + '/api/scenarios', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ scenario_id: id }),
+        await fetchJson(existingId ? '/api/scenarios/' + encodeURIComponent(existingId) : '/api/scenarios', {
+          method: existingId ? 'PUT' : 'POST',
+          body: JSON.stringify(existingId ? metadata : { scenario_id: id, ...metadata }),
         });
-        if (!r.ok) {
-          const err = await r.json().catch(() => ({}));
-          throw new Error(err.detail || r.statusText);
-        }
         closeModal('modal-scenario');
-        selectScenario(id);
-        loadScenarios();
+        currentScenario = id;
+        await loadScenarios();
+        loadRules();
       } catch (e) {
         alert(e.message);
       }
     }
 
     function showActivateModal() {
-      document.getElementById('activate-scenario').value = currentScenario || 'default';
+      const input = document.getElementById('activate-scenario');
+      input.value = currentScenario || 'default';
+      document.getElementById('activate-scenario-options').innerHTML = Array.from(scenarios.values(), scenario =>
+        `<option value="${escapeAttr(scenario.id)}" label="${escapeAttr(scenario.name || scenario.id)}"></option>`
+      ).join('');
+      const updateSummary = () => {
+        const scenario = scenarios.get(input.value.trim());
+        document.getElementById('activate-scenario-summary').textContent =
+          [scenario?.name, scenario?.description].filter(Boolean).join('\n');
+      };
+      input.oninput = updateSummary;
+      updateSummary();
       document.getElementById('activate-ip').value = '';
       document.getElementById('activate-rule-ids').value = '';
       document.getElementById('modal-activate').classList.add('show');
@@ -1012,8 +1213,8 @@
       }
     }
 
-    function refresh() {
-      loadScenarios();
+    async function refresh() {
+      await loadScenarios();
       loadRules();
       loadActivations();
       loadRemoteCalls();
@@ -1044,7 +1245,7 @@
           </div>`;
         }).join('');
       } catch (e) {
-        el.innerHTML = '<div class="msg err">' + escapeHtml(e.message) + '</div>';
+        el.innerHTML = '<div class="empty"><strong>暂无远端调用</strong><br>点击下方按钮新建</div>';
       }
     }
 
@@ -1057,6 +1258,7 @@
       document.getElementById('rc-timeout').value = '10000';
       document.getElementById('rc-id').disabled = false;
       document.getElementById('remote-invoke-result').innerHTML = '';
+      showRemoteEditPanel();
     }
 
     async function editRemote(id) {
@@ -1074,6 +1276,7 @@
         document.getElementById('rc-body').value = c.body ? (typeof c.body === 'string' ? c.body : JSON.stringify(c.body, null, 2)) : '';
         document.getElementById('rc-timeout').value = c.timeout_ms;
         document.getElementById('remote-invoke-result').innerHTML = '';
+        showRemoteEditPanel();
       } catch (e) {
         showRemoteMsg(e.message, true);
       }
@@ -1139,7 +1342,8 @@
     }
 
     function cancelRemoteEdit() {
-      startAddRemote();
+      editingRemoteId = null;
+      hideRemoteEditPanel();
     }
 
     async function invokeRemote(mode) {
@@ -1206,7 +1410,7 @@
           return `<div class="msg ${cls}" style="margin-bottom:4px;"><code>${escapeHtml(line)}</code><br><small>${escapeHtml(url)}</small></div>`;
         }).join('');
       } catch (e) {
-        el.innerHTML = '<div class="msg err">' + escapeHtml(e.message) + '</div>';
+        el.innerHTML = '<div class="empty">暂无调用记录</div>';
       }
     }
 
@@ -1217,13 +1421,8 @@
     }
 
     (async function init() {
-      const scenarios = await fetchJson('/api/scenarios').catch(() => []);
-      if (scenarios.length > 0 && !currentScenario) {
-        selectScenario(scenarios[0]);
-      } else {
-        await loadScenarios();
-        loadRules();
-      }
+      await loadScenarios();
+      loadRules();
       loadActivations();
     })();
   </script>

@@ -1,3 +1,5 @@
+name: 购物车为空与登录失败
+description: 模拟空购物车和登录接口返回 HTTP 500。
 overrides: {}
 rule_ids:
 - cart_empty

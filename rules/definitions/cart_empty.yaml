@@ -1,3 +1,4 @@
+name: 模拟空购物车
 body: '[]'
 id: cart_empty
 status_code: 200

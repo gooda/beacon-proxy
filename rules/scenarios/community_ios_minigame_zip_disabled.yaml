@@ -1,0 +1,4 @@
+name: 社区 iOS · 关闭容器
+description: 关闭 ZIP 容器入口，验证普通 H5 打开流程。
+rule_ids:
+- community_ios_minigame_zip_disabled

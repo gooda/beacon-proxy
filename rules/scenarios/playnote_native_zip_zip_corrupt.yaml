@@ -1,0 +1,6 @@
+name: Playnote 原生 ZIP · 下载损坏
+description: 目录可用，但下载文件摘要不匹配。验证客户端拒绝打开、清理缓存并提示重试。
+rule_ids:
+- playnote_native_zip_zip_corrupt
+- playnote_native_zip_upstream
+overrides: {}

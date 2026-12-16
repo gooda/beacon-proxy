@@ -3,16 +3,18 @@
 import os
 from pathlib import Path
 
-_EDITOR_HTML_PATH = Path(__file__).parent / "static" / "editor.html"
+_STATIC_DIR = Path(__file__).parent / "static"
+_EDITOR_HTML_PATH = _STATIC_DIR / "editor.html"
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from llm_proxy.generator import generate_network_condition, generate_rules_from_requirement
 from llm_proxy.manager.file_based import FileBasedManager
-from llm_proxy.models import InterceptRule, NetworkCondition, ProxyConfig, RemoteApiCall
+from llm_proxy.models import CommunityMockAction, InterceptRule, NetworkCondition, ProxyConfig, RemoteApiCall, ScenarioMetadata
 from llm_proxy.remote_call import (
     execute_sync as _remote_call_execute_sync,
     submit_async as _remote_call_submit_async,
@@ -21,6 +23,7 @@ from llm_proxy.remote_call import (
 )
 
 app = FastAPI(title="Beacon Proxy API", version="0.1.0")
+app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
 
 def _inline_rule_to_intercept_rule(r: Dict[str, Any]) -> InterceptRule:
@@ -30,8 +33,10 @@ def _inline_rule_to_intercept_rule(r: Dict[str, Any]) -> InterceptRule:
     return InterceptRule(
         id=str(rid),
         url_pattern=url,
+        name=r.get("name"),
         description=r.get("description"),
         status_code=r.get("status_code"),
+        respond_without_upstream=r.get("respond_without_upstream", False),
         body=r.get("body") or r.get("response"),
         body_file=r.get("body_file"),
         use_regex=r.get("use_regex", False),
@@ -204,6 +209,13 @@ def deactivate_by_ip(client_ip: str) -> ActivateResponse:
     raise HTTPException(status_code=404, detail=f"IP {client_ip} not found in activations")
 
 
+@app.delete("/api/activate/ip/{client_ip}/binding", response_model=ActivateResponse)
+def remove_expected_binding(client_ip: str, expected_scenario_id: str) -> ActivateResponse:
+    if _get_manager().remove_expected_binding(client_ip, expected_scenario_id):
+        return ActivateResponse(ok=True, message=f"Removed binding for IP {client_ip}")
+    raise HTTPException(status_code=409, detail="Activation changed")
+
+
 @app.delete("/api/activate", response_model=ActivateResponse)
 def deactivate_all() -> ActivateResponse:
     """Deactivate all activations. Clears all IP-scenario bindings and rule overrides."""
@@ -321,8 +333,11 @@ class RuleCreate(BaseModel):
 
     id: Optional[str] = None
     url_pattern: str
+    name: Optional[str] = None
     description: Optional[str] = None
     status_code: Optional[int] = None
+    community_mock: Optional[CommunityMockAction] = None
+    respond_without_upstream: bool = False
     body: Optional[str] = None
     body_file: Optional[str] = None
     use_regex: bool = False
@@ -338,8 +353,11 @@ class RuleUpdate(BaseModel):
     """Update rule request - partial."""
 
     url_pattern: Optional[str] = None
+    name: Optional[str] = None
     description: Optional[str] = None
     status_code: Optional[int] = None
+    community_mock: Optional[CommunityMockAction] = None
+    respond_without_upstream: Optional[bool] = None
     body: Optional[str] = None
     body_file: Optional[str] = None
     use_regex: Optional[bool] = None
@@ -377,7 +395,12 @@ def list_scenarios() -> List[str]:
     return manager.list_scenarios()
 
 
-class ScenarioCreate(BaseModel):
+@app.get("/api/scenarios/details")
+def list_scenario_details() -> List[dict]:
+    return _get_manager().list_scenario_details()
+
+
+class ScenarioCreate(ScenarioMetadata):
     scenario_id: str
 
 
@@ -385,7 +408,8 @@ class ScenarioCreate(BaseModel):
 def create_scenario_api(req: ScenarioCreate) -> dict:
     """Create new scenario (reuse mode)."""
     manager = _get_manager()
-    err = manager.create_scenario(req.scenario_id)
+    metadata = ScenarioMetadata(name=req.name, description=req.description)
+    err = manager.create_scenario(req.scenario_id, metadata)
     if err is None:
         return {"ok": True, "scenario_id": req.scenario_id}
     if err == "exists":
@@ -396,6 +420,13 @@ def create_scenario_api(req: ScenarioCreate) -> dict:
     )
 
 
+@app.put("/api/scenarios/{scenario_id}")
+def update_scenario_metadata(scenario_id: str, req: ScenarioMetadata) -> dict:
+    if not _get_manager().update_scenario_metadata(scenario_id, req.model_dump(exclude_unset=True)):
+        raise HTTPException(status_code=404, detail=f"场景 {scenario_id} 不存在")
+    return {"ok": True, "scenario_id": scenario_id}
+
+
 @app.post("/api/rules", status_code=201)
 def create_rule(req: RuleCreate) -> dict:
     """Create rule, optionally bind to scenario."""
@@ -404,8 +435,11 @@ def create_rule(req: RuleCreate) -> dict:
     rule = InterceptRule(
         id=rid,
         url_pattern=req.url_pattern,
+        name=req.name,
         description=req.description,
+        community_mock=req.community_mock,
         status_code=req.status_code,
+        respond_without_upstream=req.respond_without_upstream,
         body=req.body,
         body_file=req.body_file,
         use_regex=req.use_regex,
@@ -433,7 +467,12 @@ def get_rule(rule_id: str) -> dict:
 def update_rule(rule_id: str, req: RuleUpdate) -> dict:
     """Update rule definition."""
     manager = _get_manager()
-    updates = req.model_dump(exclude_none=True) if hasattr(req, "model_dump") else {k: v for k, v in req.dict().items() if v is not None}
+    updates = req.model_dump(exclude_unset=True)
+    # Explicit null clears optional actions. Required matching flags keep their defaults.
+    updates = {
+        key: value for key, value in updates.items()
+        if value is not None or key not in {"url_pattern", "use_regex", "respond_without_upstream"}
+    }
     rule = manager.update_rule(rule_id, updates)
     if not rule:
         raise HTTPException(status_code=404, detail=f"Rule {rule_id} not found")

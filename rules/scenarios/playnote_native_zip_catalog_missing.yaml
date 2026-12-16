@@ -1,0 +1,6 @@
+name: Playnote 原生 ZIP · 找不到发行
+description: 发行目录返回 404。验证 Reader 回落到普通游戏包，以及云能力提示。
+rule_ids:
+- playnote_native_zip_catalog_missing
+- playnote_native_zip_upstream
+overrides: {}

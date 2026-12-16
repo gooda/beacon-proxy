@@ -1,0 +1,4 @@
+name: 社区 Android · 竖屏游戏
+description: 打开竖屏测试包并完成一次交互。
+rule_ids:
+- community_android_minigame_zip_portrait

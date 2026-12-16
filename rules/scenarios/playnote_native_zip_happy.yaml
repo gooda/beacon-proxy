@@ -1,0 +1,5 @@
+name: Playnote 原生 ZIP · 正常流程
+description: 下载并校验安装包，验证云存档读写、账号隔离和周榜。
+rule_ids:
+- playnote_native_zip_upstream
+overrides: {}

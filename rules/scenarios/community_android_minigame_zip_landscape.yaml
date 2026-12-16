@@ -1,0 +1,4 @@
+name: 社区 Android · 横屏游戏
+description: 打开横屏测试包，检查方向和游戏交互。
+rule_ids:
+- community_android_minigame_zip_landscape

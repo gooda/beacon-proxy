@@ -1,0 +1,7 @@
+name: 连接本地 Playnote 服务
+id: playnote_native_zip_upstream
+description: 将发行目录、ZIP 下载和云调用转交给本地测试服务。
+url_pattern: ^https://[^/:]+:18742(?:/game/api/v1/native\-zip/releases/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62|/minigame/games/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62/v1/374305791aa69d440224db738fc024a33da0887023d1181bddebe84f7e24c343\.zip|/game\-runtime/native\-zip/v1/(?:session|operations/(?:playerData\.list|playerData\.get|playerData\.put|leaderboard\.list|leaderboard\.submitScore|leaderboard\.myRank)))$
+use_regex: true
+upstream_host: 127.0.0.1
+upstream_port: 18733

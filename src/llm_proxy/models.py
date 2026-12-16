@@ -5,13 +5,38 @@ from typing import Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, Field
 
 
+class ScenarioMetadata(BaseModel):
+    """Display text stored with the scenario's rules."""
+
+    name: Optional[str] = None
+    description: Optional[str] = None
+
+
+CommunityMockPackage = Literal["portrait.zip", "landscape.zip", "minigame-capability-test.zip", "corrupt.zip"]
+
+
+class CommunityMockAction(BaseModel):
+    """Game fixture for a registered Community test device."""
+
+    # Older rule files can retain their platform restriction. New rules use the device binding.
+    platform: Optional[Literal["android", "ios"]] = None
+    game_id: str = Field(min_length=1, max_length=96, pattern=r"^[A-Za-z0-9_-]+$")
+    version: int = Field(ge=1, le=2147483647)
+    package: CommunityMockPackage
+    enabled: bool = True
+    fallback: bool = False
+
+
 class InterceptRule(BaseModel):
     """Intercept rule: match condition + rewrite action."""
 
     id: str = Field(..., description="Unique rule id")
+    name: Optional[str] = Field(default=None, description="Human-readable rule name")
     url_pattern: str = Field(..., description="URL pattern to match (substring or regex)")
     description: Optional[str] = Field(default=None, description="Rule description")
+    community_mock: Optional[CommunityMockAction] = None
     status_code: Optional[int] = Field(default=None, description="Override response status code")
+    respond_without_upstream: bool = Field(default=False, description="Return the mock response before forwarding")
     body: Optional[Union[str, bytes]] = Field(default=None, description="Override response body")
     body_file: Optional[str] = Field(
         default=None,

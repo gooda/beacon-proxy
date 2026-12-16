@@ -1,0 +1,4 @@
+name: 社区 iOS · 容器能力
+description: 打开能力测试包，检查小游戏容器提供的能力。
+rule_ids:
+- community_ios_minigame_zip_capability

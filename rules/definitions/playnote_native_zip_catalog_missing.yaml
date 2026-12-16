@@ -1,0 +1,8 @@
+name: 发行目录返回 404
+id: playnote_native_zip_catalog_missing
+description: 返回 release_unavailable，让 Reader 进入普通包回落流程。
+url_pattern: ^https://[^/:]+:18742/game/api/v1/native\-zip/releases/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62$
+use_regex: true
+status_code: 404
+respond_without_upstream: true
+body: '{"code": 1000102, "message": "release_unavailable", "data": {"reason": "release_unavailable"}}'

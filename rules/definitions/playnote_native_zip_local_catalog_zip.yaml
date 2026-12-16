@@ -1,0 +1,13 @@
+name: 转发本地发行目录与 ZIP
+body: null
+body_file: null
+delay_ms: null
+description: Playnote isolated release catalog and ZIP bytes
+id: playnote_native_zip_local_catalog_zip
+packet_loss_rate: null
+status_code: null
+throttle_kbps: null
+upstream_host: 127.0.0.1
+upstream_port: 18733
+url_pattern: ^http://playnote\-native\-zip\-fixture\.invalid(?:/game/api/v1/native\-zip/releases/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62|/minigame/games/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62/v1/374305791aa69d440224db738fc024a33da0887023d1181bddebe84f7e24c343\.zip)$
+use_regex: true

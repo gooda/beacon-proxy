@@ -1,3 +1,4 @@
+name: 转发线上 API 到预发
 # 示例：将 api.prod.example.com 代理到 api.staging.example.com
 id: api_rewrite
 url_pattern: api.prod.example.com

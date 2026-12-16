@@ -1,0 +1,11 @@
+id: community_android_minigame_zip_corrupt_cover
+name: 返回损坏包并保留封面
+description: 模拟指定测试笔记、发现页、Halley 配置与本地游戏资源。
+url_pattern: /(?:worklife/api/v1/ugc/(?:detail|rec/discover/list)|nc/gl/[A-Za-z0-9_-]+/ft|__minigame_mock__/[^/?]+|__community_android_game__/[^/?]+)(?:\?|$)
+use_regex: true
+community_mock:
+  game_id: androidzipcorruptcover
+  version: 4
+  package: corrupt.zip
+  enabled: true
+  fallback: false

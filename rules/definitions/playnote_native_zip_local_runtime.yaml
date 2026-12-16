@@ -1,0 +1,13 @@
+name: 转发本地存档与周榜
+body: null
+body_file: null
+delay_ms: null
+description: Playnote isolated Runtime with in-memory saves and weekly leaderboard
+id: playnote_native_zip_local_runtime
+packet_loss_rate: null
+status_code: null
+throttle_kbps: null
+upstream_host: 127.0.0.1
+upstream_port: 18733
+url_pattern: ^http://playnote\-native\-zip\-fixture\.invalid(?:/game\-runtime/native\-zip/v1/session|/game\-runtime/native\-zip/v1/operations/playerData\.list|/game\-runtime/native\-zip/v1/operations/playerData\.get|/game\-runtime/native\-zip/v1/operations/playerData\.put|/game\-runtime/native\-zip/v1/operations/leaderboard\.list|/game\-runtime/native\-zip/v1/operations/leaderboard\.submitScore|/game\-runtime/native\-zip/v1/operations/leaderboard\.myRank)$
+use_regex: true

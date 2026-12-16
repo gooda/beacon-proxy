@@ -27,6 +27,11 @@ build/
 
 # mitmproxy
 .mitmproxy/
+/rules/.activations.lock
+/rules/.community-android-probe
+/rules/.community-android-probe.jsonl
+/rules/.community-ios-probe
+/rules/.community-ios-probe.jsonl
 
 # OS
 .DS_Store

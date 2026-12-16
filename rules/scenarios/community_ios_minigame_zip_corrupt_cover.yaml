@@ -1,0 +1,4 @@
+name: 社区 iOS · 损坏包显示封面
+description: 加载损坏的 ZIP，验证游戏封面和失败状态。
+rule_ids:
+- community_ios_minigame_zip_corrupt_cover

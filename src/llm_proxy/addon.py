@@ -1,11 +1,12 @@
 """mitmproxy addon - intercept and rewrite responses."""
 
+import logging
 import random
 import re
 import time
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, FrozenSet, Optional
 
-from mitmproxy import ctx
+from mitmproxy import http
 
 from llm_proxy.models import InterceptRule
 
@@ -15,11 +16,50 @@ if TYPE_CHECKING:
     from llm_proxy.manager.base import ManagementInterface
 
 
+def matches_url(url: str, rule: InterceptRule) -> bool:
+    if rule.use_regex:
+        return bool(re.search(rule.url_pattern, url))
+    return rule.url_pattern in url
+
+
+def apply_response_override(response, rule: InterceptRule, manager) -> bool:
+    if rule.status_code is not None:
+        response.status_code = rule.status_code
+    if rule.body_file:
+        try:
+            path = manager.resolve_body_file_path(rule.body_file)
+            response.content = path.read_bytes()
+            if path.suffix.lower() in (".html", ".htm"):
+                response.headers["Content-Type"] = "text/html; charset=utf-8"
+            elif path.suffix.lower() == ".zip":
+                response.headers["Content-Type"] = "application/zip"
+        except OSError as e:
+            logging.getLogger(__name__).warning("beacon-proxy: body_file unreadable (%s): %s", rule.body_file, e)
+            return False
+    elif rule.body is not None:
+        response.content = rule.body.encode("utf-8") if isinstance(rule.body, str) else rule.body
+    return True
+
+
+def make_mock_response(rule: InterceptRule, manager):
+    response = http.Response.make(rule.status_code or 200, b"", {
+        "Content-Type": "application/json", "Cache-Control": "no-store",
+    })
+    if not apply_response_override(response, rule, manager):
+        return http.Response.make(502, b'{"reason":"mock_body_unavailable"}', {
+            "Content-Type": "application/json", "Cache-Control": "no-store",
+        })
+    return response
+
+
 class LLMProxyAddon:
     """Addon that intercepts responses and rewrites by rules."""
 
-    def __init__(self, manager: "ManagementInterface"):
+    def __init__(
+        self, manager: "ManagementInterface", private_client_ips: FrozenSet[str] = frozenset(),
+    ):
         self.manager = manager
+        self.private_client_ips = private_client_ips
 
     def _get_scenario_id(self, flow: "HTTPFlow") -> Optional[str]:
         """Extract scenario id from request header."""
@@ -60,17 +100,22 @@ class LLMProxyAddon:
 
         # 3. 域名重写 + per-rule 丢包检查
         for rule in rules:
-            if self._match_url(url, rule):
+            if not rule.community_mock and matches_url(url, rule):
                 if rule.packet_loss_rate and random.random() < rule.packet_loss_rate:
                     flow.kill()
                     return
-                if rule.upstream_host:
+                if rule.respond_without_upstream:
+                    flow.response = make_mock_response(rule, self.manager)
+                    flow.metadata["beacon.mock_timing"] = (rule.delay_ms, rule.throttle_kbps)
+                elif rule.upstream_host:
                     flow.request.host = rule.upstream_host
                     flow.request.port = rule.upstream_port or (443 if flow.request.scheme == "https" else 80)
                     flow.request.headers["Host"] = rule.upstream_host
                 break
 
         # 4. 记录请求（含 client_ip / headers / query，供远端调用模板的 device 上下文使用）
+        if client_ip and client_ip.removeprefix("::ffff:") in self.private_client_ips:
+            return
         try:
             self.manager.record_request(
                 {
@@ -100,37 +145,24 @@ class LLMProxyAddon:
                 effective_delay_ms = condition.delay_ms
                 effective_throttle_kbps = condition.throttle_kbps
 
-        # 2. 获取规则
-        rules = self.manager.get_intercept_rules_for_client(client_ip) if client_ip else []
-        if not rules:
-            scenario_id = self._get_scenario_id(flow)
-            rules = self.manager.get_intercept_rules(scenario_id)
-        url = flow.request.pretty_url
+        timing = flow.metadata.get("beacon.mock_timing")
+        if timing is None:
+            rules = self.manager.get_intercept_rules_for_client(client_ip) if client_ip else []
+            if not rules:
+                rules = self.manager.get_intercept_rules(self._get_scenario_id(flow))
+            rule = next((
+                rule for rule in rules if not rule.community_mock and matches_url(flow.request.pretty_url, rule)
+            ), None)
+            if rule:
+                apply_response_override(flow.response, rule, self.manager)
+                timing = (rule.delay_ms, rule.throttle_kbps)
 
-        # 3. 规则匹配：响应覆写 + per-rule 网络模拟覆盖
-        for rule in rules:
-            if self._match_url(url, rule):
-                if rule.status_code is not None:
-                    flow.response.status_code = rule.status_code
-                content: Optional[bytes] = None
-                if rule.body_file:
-                    try:
-                        path = self.manager.resolve_body_file_path(rule.body_file)
-                        content = path.read_bytes()
-                        if path.suffix.lower() in (".html", ".htm"):
-                            flow.response.headers["Content-Type"] = "text/html; charset=utf-8"
-                    except OSError as e:
-                        ctx.log.warn(f"beacon-proxy: body_file unreadable ({rule.body_file}): {e}")
-                elif rule.body is not None:
-                    raw = rule.body
-                    content = raw.encode("utf-8") if isinstance(raw, str) else raw
-                if content is not None:
-                    flow.response.content = content
-                if rule.delay_ms is not None:
-                    effective_delay_ms = rule.delay_ms
-                if rule.throttle_kbps is not None:
-                    effective_throttle_kbps = rule.throttle_kbps
-                break
+        if timing is not None:
+            delay_ms, throttle_kbps = timing
+            if delay_ms is not None:
+                effective_delay_ms = delay_ms
+            if throttle_kbps is not None:
+                effective_throttle_kbps = throttle_kbps
 
         # 4. 应用延迟注入
         if effective_delay_ms and effective_delay_ms > 0:
@@ -142,9 +174,3 @@ class LLMProxyAddon:
             if content_length > 0:
                 transfer_time = content_length / (effective_throttle_kbps * 1024)
                 time.sleep(transfer_time)
-
-    def _match_url(self, url: str, rule: InterceptRule) -> bool:
-        """Check if url matches rule's url_pattern."""
-        if rule.use_regex:
-            return bool(re.search(rule.url_pattern, url))
-        return rule.url_pattern in url

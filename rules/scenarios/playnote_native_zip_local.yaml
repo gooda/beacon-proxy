@@ -1,0 +1,6 @@
+name: Playnote 原生 ZIP · 本地夹具转发
+description: 通过测试场景头将请求转发到本地发行目录、ZIP 和 Runtime，供调试夹具使用。
+overrides: {}
+rule_ids:
+- playnote_native_zip_local_catalog_zip
+- playnote_native_zip_local_runtime

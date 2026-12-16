@@ -1,0 +1,4 @@
+name: 社区 iOS · 损坏包回落 H5
+description: 加载损坏的 ZIP，验证 Reader 打开备用 H5。
+rule_ids:
+- community_ios_minigame_zip_corrupt_h5

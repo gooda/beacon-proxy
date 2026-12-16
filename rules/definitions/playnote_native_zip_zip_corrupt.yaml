@@ -1,0 +1,8 @@
+name: 返回摘要不匹配的 ZIP
+id: playnote_native_zip_zip_corrupt
+description: 保留目录中的原始摘要，替换下载内容以触发完整性校验。
+url_pattern: ^https://[^/:]+:18742/minigame/games/d115f36c\-8554\-4cdc\-89bd\-0fc5e356bf62/v1/374305791aa69d440224db738fc024a33da0887023d1181bddebe84f7e24c343\.zip$
+use_regex: true
+status_code: 200
+respond_without_upstream: true
+body_file: fixtures/playnote-corrupt.zip

@@ -1,3 +1,4 @@
+name: 模拟登录失败
 body: null
 description: 登录接口返回500
 id: login_500
